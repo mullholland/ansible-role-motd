@@ -16,3 +16,40 @@
     state: absent
   when:
     - motd_remove_dynamic_motd | bool
+
+# Only queries the unit; LoadState is "not-found" if it does not exist (e.g. Debian)
+- name: Check whether motd-news.timer exists (Ubuntu)
+  ansible.builtin.systemd:
+    name: motd-news.timer
+  register: motd_news_unit
+  check_mode: false
+  when:
+    - motd_remove_dynamic_motd | bool
+
+- name: Ensure motd-news is stopped and masked (its script lives in /etc/update-motd.d)
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    state: stopped
+    enabled: false
+    masked: true
+  loop:
+    - motd-news.timer
+    - motd-news.service
+  when:
+    - motd_remove_dynamic_motd | bool
+    - motd_news_unit.status.LoadState | default('not-found') != 'not-found'
+
+- name: Ensure failed state of motd-news units is cleared
+  ansible.builtin.shell: |
+    set -e
+    failed=""
+    for u in motd-news.timer motd-news.service; do
+      if systemctl is-failed --quiet "$u"; then failed="$failed $u"; fi
+    done
+    if [ -n "$failed" ]; then systemctl reset-failed $failed; echo "reset:$failed"; fi
+  register: motd_news_reset
+  changed_when: "'reset:' in motd_news_reset.stdout"
+  when:
+    - motd_remove_dynamic_motd | bool
+    - motd_news_unit.status.LoadState | default('not-found') != 'not-found'
+    - not ansible_check_mode
