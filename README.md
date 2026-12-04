@@ -68,6 +68,8 @@ The default values for the variables are set in [`defaults/main.yml`](https://gi
 # ---------------------------------------------------------------
 
 # Remove the folder /etc/update-motd.d
+# On Ubuntu this also stops and masks motd-news.timer/.service,
+# because their script lives in /etc/update-motd.d and would fail otherwise.
 motd_remove_dynamic_motd: true
 
 # Interface filter
